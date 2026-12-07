@@ -15,7 +15,25 @@ The prepared training, validation, and test folders in `ai-model/data/splits/` c
 | Baog | Abnormal | 123 |
 | **Total** |  | **1,395** |
 
-The dataset is imbalanced, with fewer Baog examples than Balut or Penoy. Model performance can vary with image quality, candling conditions, and how closely new images match the training data. The project includes an evaluation script that reports per-class precision, recall, and F1 score on the held-out test split; it also generates a confusion matrix. No accuracy figure is claimed here.
+The dataset is imbalanced, with fewer Baog examples than Balut or Penoy. Model performance can vary with image quality, candling conditions, and how closely new images match the training data.
+
+### Held-out test results
+
+The current Keras model was evaluated on the checked-in test split (**87 images**). It classified **79 correctly**, for an accuracy of **90.80%**.
+
+| Class | Precision | Recall | F1 score | Test images |
+|---|---:|---:|---:|---:|
+| Balut | 97.44% | 88.37% | 92.68% | 43 |
+| Penoy | 85.71% | 100.00% | 92.31% | 30 |
+| Baog | 84.62% | 78.57% | 81.48% | 14 |
+| **Macro average** | **89.26%** | **88.98%** | **88.82%** | **87** |
+| **Weighted average** | **91.33%** | **90.80%** | **90.75%** | **87** |
+
+Accuracy is the share of test images classified correctly. Precision measures how often a predicted class was correct; recall measures how many examples of a class were found; and F1 is their harmonic mean. Because the test set is small and imbalanced, these results are a benchmark for this split, not a guarantee of field performance or an independent external validation. The app's per-image probability values are model outputs and should not be interpreted as calibrated certainty.
+
+The confusion matrix below shows actual labels by row and predicted labels by column:
+
+![Confusion matrix for the held-out test split](ai-model/artifacts/confusion_matrix.png)
 
 To regenerate the prepared splits, place the original images in `ai-model/data/raw/` under `Fertile/`, `Infertile/`, and `Abnormal/`, then run the preprocessing script. The script recreates `ai-model/data/splits/`.
 
