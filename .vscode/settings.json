@@ -1,0 +1,6 @@
+{
+  "python.analysis.extraPaths": [
+    "ai-model/src",
+    "backend"
+  ]
+}
