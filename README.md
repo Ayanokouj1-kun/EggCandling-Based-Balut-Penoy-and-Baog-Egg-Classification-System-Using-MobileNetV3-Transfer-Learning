@@ -1,26 +1,44 @@
-# Egg Classification System
+# Candlix: Egg Candling Classification System
 
-A mobile application that classifies candled duck eggs as **Balut**, **Penoy**, or **Baog**. It uses a MobileNetV3Small model and supports on-device inference, an optional FastAPI backend, and optional Supabase storage.
+Candlix is a mobile egg-candling application developed to help classify duck eggs as **Balut**, **Penoy**, or **Baog** from an image. The project brings together a mobile interface, an image-classification model, and an optional API and cloud-storage service.
 
-## Features
+The classification model uses **MobileNetV3Small transfer learning**. Its classification layers are trained for the project’s three egg classes, then selected layers of the pretrained ImageNet backbone are fine-tuned. This describes the model accurately: the application and workflow are developed for this project, while the neural-network backbone is pretrained rather than initialized and trained entirely from scratch.
 
-- Capture a photo with the camera or choose one from the gallery.
-- View the predicted egg class, confidence, and class probabilities.
-- Save and review scan history.
-- Run classification offline on supported native devices, or send images to the API.
-- Export scan history as CSV.
+## Dataset
 
-## Project structure
+The prepared training, validation, and test folders in `ai-model/data/splits/` contain **1,395 labeled egg images** in total. The class labels map to the source dataset categories as follows:
+
+| Classification | Source category | Images |
+|---|---|---:|
+| Balut | Fertile | 784 |
+| Penoy | Infertile | 488 |
+| Baog | Abnormal | 123 |
+| **Total** |  | **1,395** |
+
+The dataset is imbalanced, with fewer Baog examples than Balut or Penoy. Model performance can vary with image quality, candling conditions, and how closely new images match the training data. The project includes an evaluation script that reports per-class precision, recall, and F1 score on the held-out test split; it also generates a confusion matrix. No accuracy figure is claimed here.
+
+To regenerate the prepared splits, place the original images in `ai-model/data/raw/` under `Fertile/`, `Infertile/`, and `Abnormal/`, then run the preprocessing script. The script recreates `ai-model/data/splits/`.
+
+## Model and system
+
+- Images are converted to RGB and resized to **224 × 224** for model input.
+- Training uses image augmentation and a two-stage process: train the classification head, then fine-tune part of the MobileNetV3Small backbone.
+- The model predicts one of three classes and returns class probabilities and a confidence score.
+- The mobile app can run the bundled TensorFlow Lite model locally on supported native devices.
+- The FastAPI backend provides image inference and can use Supabase for cloud history and image storage.
+- The app also supports local scan history, result details, class filtering, and CSV export.
+
+## Repository layout
 
 ```text
-ai-model/     Model training, evaluation, and model artifacts
-backend/      FastAPI inference API and optional Supabase integration
-mobile-app/   Expo / React Native mobile application
+ai-model/     Dataset preparation, training, evaluation, and model artifacts
+backend/      FastAPI inference service and optional Supabase integration
+mobile-app/   Expo / React Native application
 ```
 
-## Run the mobile app
+## Run the mobile application
 
-Requirements: Node.js and npm. From the project root:
+Requirements: Node.js and npm.
 
 ```powershell
 cd mobile-app
@@ -29,21 +47,19 @@ Copy-Item .env.example .env
 npx expo start
 ```
 
-Open the app with an Android device/emulator, iOS device/simulator, or web browser using the options shown by Expo.
+The app supports Android, iOS, and web. On-device TensorFlow Lite inference uses a native module and requires an Expo development build; it is not available in Expo Go. Web inference uses the FastAPI backend.
 
-On-device TensorFlow Lite inference uses a native module, so it requires an Expo development build rather than Expo Go. On web, inference uses the FastAPI backend.
+Set `EXPO_PUBLIC_INFERENCE_MODE` in `mobile-app/.env` to choose a mode:
 
-The app supports three inference modes through `EXPO_PUBLIC_INFERENCE_MODE`:
+- `offline` — use the bundled TensorFlow Lite model on supported native devices. This is the application code’s default when the setting is omitted.
+- `api` — send images to the FastAPI service. The provided `.env.example` selects this mode.
+- `mock` — use demonstration predictions.
 
-- `offline` — runs the bundled TensorFlow Lite model on supported native devices. This is the code default if the setting is omitted.
-- `api` — sends images to the FastAPI backend. The provided `.env.example` selects this mode.
-- `mock` — uses demonstration predictions.
-
-When using `api`, set `EXPO_PUBLIC_API_BASE_URL` in `mobile-app/.env`. Use the computer's reachable IP address instead of `localhost` when connecting from a physical phone.
+For `api` mode, set `EXPO_PUBLIC_API_BASE_URL` to the backend address. When connecting from a physical phone, use the computer’s local network IP address instead of `localhost`.
 
 ## Run the backend
 
-Requirements: Python 3.10–3.12 and the trained Keras model in `ai-model/artifacts/`.
+Requirements: Python 3.10–3.12 and the Keras model under `ai-model/artifacts/`.
 
 ```powershell
 cd backend
@@ -54,22 +70,39 @@ Copy-Item .env.example .env
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-The API reads its configuration from `backend/.env`. Check that it points to the model and class-index files under `ai-model/artifacts/`. The backend exposes:
+The backend reads configuration from `backend/.env`. Check that the model and class-index paths point to the artifacts in `ai-model/artifacts/`. Once running, the service provides:
 
-- `GET /health` — backend and model status
-- `POST /predict` — classify an uploaded image
-- `GET /history` and `POST /history` — read and save cloud history when Supabase is configured
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | Check API, model, and Supabase status |
+| `POST /predict` | Classify an uploaded image |
+| `GET /history` | Retrieve cloud history when Supabase is configured |
+| `POST /history` | Save a classification to cloud history |
 
-### Optional Supabase setup
+FastAPI's interactive API documentation is available at `http://localhost:8000/docs`.
+
+### Optional Supabase configuration
 
 1. Create a Supabase project.
 2. Run [`backend/supabase/schema.sql`](backend/supabase/schema.sql) in the Supabase SQL Editor.
-3. Configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_BUCKET` in `backend/.env`.
+3. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_BUCKET` in `backend/.env`.
 
-Keep the service-role key private and only in the backend environment file. Do not put it in the mobile app or commit it to Git.
+Keep the service-role key private in the backend environment file. Do not put it in the mobile app or commit it to Git.
 
-## Train or evaluate the model
+## Train, evaluate, and export the model
 
-See [`ai-model/README.md`](ai-model/README.md) for dataset preparation and training instructions. The raw training images should be organized into `Fertile`, `Infertile`, and `Abnormal` folders; the pipeline maps these to Balut, Penoy, and Baog.
+The included prepared split directories can be used to train and evaluate the model. TensorFlow 2.16–2.18 supports Python 3.10–3.12.
 
-The backend uses the Keras model in `ai-model/artifacts/`. The mobile app's on-device mode uses the TensorFlow Lite model bundled in `mobile-app/assets/models/`.
+```powershell
+cd ai-model
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python src/train.py
+python src/evaluate.py
+python src/export_tflite.py
+```
+
+Training saves the Keras model and class indices in `ai-model/artifacts/`. Evaluation prints the test-set classification report and writes `confusion_matrix.png`. Exporting the model creates a TensorFlow Lite artifact and copies it, with the class indices, into `mobile-app/assets/models/`.
+
+For more detail about the model data pipeline, see [`ai-model/README.md`](ai-model/README.md). For backend-specific instructions, see [`backend/README.md`](backend/README.md).
