@@ -9,13 +9,18 @@ import { InfoRow } from '@/components/InfoRow';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { FontFamily, Radii, Spacing } from '@/constants/theme';
+import { useEasterEgg } from '@/context/EasterEggContext';
 import { useAppTheme } from '@/context/ThemeContext';
 import { classifyEggImage } from '@/services/api';
 
 export default function PreviewScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
-  const { imageUri } = useLocalSearchParams<{ imageUri?: string }>();
+  const { registerRetake, resetSequence } = useEasterEgg();
+  const { imageUri, source } = useLocalSearchParams<{
+    imageUri?: string;
+    source?: string;
+  }>();
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -26,6 +31,7 @@ export default function PreviewScreen() {
     }
 
     try {
+      resetSequence();
       setErrorMessage(null);
       setSubmitting(true);
       const result = await classifyEggImage(imageUri);
@@ -44,6 +50,16 @@ export default function PreviewScreen() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleRetake = () => {
+    if (source === 'camera') {
+      const triggered = registerRetake();
+      if (triggered) return;
+    } else {
+      resetSequence();
+    }
+    router.back();
   };
 
   return (
@@ -121,7 +137,7 @@ export default function PreviewScreen() {
           variant="outline"
           icon="camera-retake-outline"
           disabled={submitting}
-          onPress={() => router.back()}
+          onPress={handleRetake}
         />
       </View>
     </ScreenContainer>

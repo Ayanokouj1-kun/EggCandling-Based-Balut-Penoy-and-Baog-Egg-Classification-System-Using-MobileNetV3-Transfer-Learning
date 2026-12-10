@@ -3,10 +3,12 @@ import { Tabs } from 'expo-router';
 import React from 'react';
 
 import { FontFamily } from '@/constants/theme';
+import { useEasterEgg } from '@/context/EasterEggContext';
 import { useAppTheme } from '@/context/ThemeContext';
 
 export default function TabsLayout() {
   const { colors } = useAppTheme();
+  const { resetSequence } = useEasterEgg();
 
   return (
     <Tabs
@@ -30,6 +32,9 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
+        listeners={{
+          tabPress: () => resetSequence(),
+        }}
         options={{
           title: 'Home',
           tabBarIcon: ({ color, focused }) => (
@@ -56,6 +61,9 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="history"
+        listeners={{
+          tabPress: () => resetSequence(),
+        }}
         options={{
           title: 'History',
           tabBarIcon: ({ color }) => (
@@ -69,6 +77,9 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="profile"
+        listeners={{
+          tabPress: () => resetSequence(),
+        }}
         options={{
           title: 'Settings',
           tabBarIcon: ({ color, focused }) => (

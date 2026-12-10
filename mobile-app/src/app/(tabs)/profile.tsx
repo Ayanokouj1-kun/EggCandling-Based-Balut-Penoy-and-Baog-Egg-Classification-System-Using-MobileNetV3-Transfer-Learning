@@ -1,19 +1,27 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BrandHeader } from '@/components/BrandHeader';
 import { Card } from '@/components/Card';
 import { InfoRow } from '@/components/InfoRow';
 import { ScreenContainer } from '@/components/ScreenContainer';
-import { FontFamily, Radii, Spacing } from '@/constants/theme';
+import { FontFamily, Radii, Spacing, THEME_PRESETS } from '@/constants/theme';
+import { useHistory } from '@/context/HistoryContext';
 import { useAppTheme } from '@/context/ThemeContext';
 import { API_CONFIG, checkBackendHealth } from '@/services/api';
+import { checkDatabaseStatus, DatabaseStatus } from '@/services/database';
 import { ApiHealthResponse } from '@/types/classification';
 
 export default function ProfileScreen() {
-  const { colors } = useAppTheme();
+  const { colors, themeId, setThemeId, preset } = useAppTheme();
+  const { records } = useHistory();
   const [health, setHealth] = useState<ApiHealthResponse | null>(null);
+  const [dbStatus, setDbStatus] = useState<DatabaseStatus>({
+    available: false,
+    label: 'Checking...',
+    detail: '',
+  });
 
   useEffect(() => {
     let active = true;
@@ -31,14 +39,32 @@ export default function ProfileScreen() {
           });
         }
       });
+
+    checkDatabaseStatus()
+      .then((status) => {
+        if (active) setDbStatus(status);
+      })
+      .catch(() => {
+        if (active) {
+          setDbStatus({
+            available: false,
+            label: 'Unavailable',
+            detail: 'SQLite check failed',
+          });
+        }
+      });
+
     return () => {
       active = false;
     };
-  }, []);
+  }, [records.length]);
+
+  const topRow = THEME_PRESETS.slice(0, 2);
+  const bottomRow = THEME_PRESETS.slice(2, 4);
 
   return (
     <ScreenContainer>
-      <BrandHeader subtitle="System Information & Thesis Details" />
+      <BrandHeader subtitle="System Settings & Thesis Details" />
 
       <Card style={styles.thesisCard}>
         <View style={styles.thesisHeader}>
@@ -68,6 +94,76 @@ export default function ProfileScreen() {
         <InfoRow label="Purpose" value="Thesis Completion" isLast />
       </Card>
 
+      {/* 2x2 Theme Grid */}
+      <Card style={styles.sectionCard}>
+        <View style={styles.themeHeader}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>
+            App Theme
+          </Text>
+          <Text style={[styles.activeThemeText, { color: colors.textMuted }]}>
+            {preset.name}
+          </Text>
+        </View>
+
+        <View style={styles.themeRows}>
+          {[topRow, bottomRow].map((row, rowIdx) => (
+            <View key={rowIdx} style={styles.themeRowPair}>
+              {row.map((item) => {
+                const active = item.id === themeId;
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => setThemeId(item.id)}
+                    style={({ pressed }) => [
+                      styles.themeChip,
+                      {
+                        backgroundColor: active
+                          ? colors.primarySoft
+                          : colors.surfaceSecondary,
+                        borderColor: active ? colors.primary : colors.border,
+                        opacity: pressed ? 0.8 : 1,
+                      },
+                    ]}
+                  >
+                    <View style={styles.swatchWrap}>
+                      <View
+                        style={[
+                          styles.swatchBg,
+                          {
+                            backgroundColor: item.colors.background,
+                            borderColor: item.colors.border,
+                          },
+                        ]}
+                      />
+                      <View
+                        style={[
+                          styles.swatchAccent,
+                          { backgroundColor: item.colors.primary },
+                        ]}
+                      />
+                    </View>
+                    <Text
+                      style={[
+                        styles.themeChipText,
+                        {
+                          color: active ? colors.text : colors.textSecondary,
+                          fontFamily: active
+                            ? FontFamily.bold
+                            : FontFamily.medium,
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {item.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+        </View>
+      </Card>
+
       <Card style={styles.sectionCard}>
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           System Status
@@ -87,8 +183,16 @@ export default function ProfileScreen() {
           value={health?.modelName ?? 'MobileNetV3Small'}
         />
         <InfoRow label="Test Accuracy" value="94.25% (87 test images)" />
-        <InfoRow label="History Storage" value="Local Only (Device Storage)" />
-        <InfoRow label="Theme" value="Monochrome Light" isLast />
+        <InfoRow label="Database" value="SQLite" />
+        <InfoRow
+          label="Database Status"
+          value={
+            dbStatus.available
+              ? `${dbStatus.label} · ${dbStatus.detail}`
+              : `${dbStatus.label} (${dbStatus.detail})`
+          }
+        />
+        <InfoRow label="Active Theme" value={preset.name} isLast />
       </Card>
 
       <Card style={styles.sectionCard}>
@@ -144,9 +248,56 @@ const styles = StyleSheet.create({
   sectionCard: {
     gap: Spacing.xs,
   },
+  themeHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginBottom: Spacing.xs,
+  },
   sectionTitle: {
     fontFamily: FontFamily.bold,
     fontSize: 15.5,
     marginBottom: Spacing.xs,
+  },
+  activeThemeText: {
+    fontFamily: FontFamily.medium,
+    fontSize: 12,
+  },
+  themeRows: {
+    gap: Spacing.sm,
+  },
+  themeRowPair: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  themeChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: 12,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+  },
+  swatchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  swatchBg: {
+    width: 15,
+    height: 15,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  swatchAccent: {
+    width: 15,
+    height: 15,
+    borderRadius: 8,
+    marginLeft: -5,
+  },
+  themeChipText: {
+    flex: 1,
+    fontSize: 13.5,
   },
 });

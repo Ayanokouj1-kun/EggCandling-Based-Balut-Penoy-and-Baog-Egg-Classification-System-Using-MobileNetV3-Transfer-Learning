@@ -15,6 +15,7 @@ export const MOCK_HISTORY_RECORDS: HistoryRecord[] = [
       Balut: 0.84,
       Penoy: 0.11,
       Baog: 0.05,
+      Unclassified: 0,
     },
     confidence: 0.84,
     createdAt: '2026-12-04T09:30:00Z',
@@ -30,6 +31,7 @@ export const MOCK_HISTORY_RECORDS: HistoryRecord[] = [
       Balut: 0.14,
       Penoy: 0.78,
       Baog: 0.08,
+      Unclassified: 0,
     },
     confidence: 0.78,
     createdAt: '2026-12-04T08:15:00Z',
@@ -45,6 +47,7 @@ export const MOCK_HISTORY_RECORDS: HistoryRecord[] = [
       Balut: 0.09,
       Penoy: 0.12,
       Baog: 0.79,
+      Unclassified: 0,
     },
     confidence: 0.79,
     createdAt: '2026-12-03T16:45:00Z',
@@ -73,6 +76,11 @@ export const EGG_CLASS_DESCRIPTIONS: Record<
     summary: 'Non-viable or spoiled egg unsuitable for consumption.',
     candlingCue: 'Irregular dark patches, detached air cell, or murky light transmission.',
   },
+  Unclassified: {
+    title: 'Unclassified (Not Recognized)',
+    summary: 'The photo could not be verified as a valid candled duck egg.',
+    candlingCue: 'Place a duck egg over a candling light in a dim room and center it inside the guide.',
+  },
 };
 
 /**
@@ -91,20 +99,20 @@ export function buildMockPrediction(imageUri: string): {
   if (selected === 'Balut') {
     return {
       predictedClass: 'Balut',
-      probabilities: { Balut: 0.82, Penoy: 0.12, Baog: 0.06 },
+      probabilities: { Balut: 0.82, Penoy: 0.12, Baog: 0.06, Unclassified: 0 },
       confidence: 0.82,
     };
   }
   if (selected === 'Penoy') {
     return {
       predictedClass: 'Penoy',
-      probabilities: { Balut: 0.13, Penoy: 0.79, Baog: 0.08 },
+      probabilities: { Balut: 0.13, Penoy: 0.79, Baog: 0.08, Unclassified: 0 },
       confidence: 0.79,
     };
   }
   return {
     predictedClass: 'Baog',
-    probabilities: { Balut: 0.07, Penoy: 0.14, Baog: 0.79 },
+    probabilities: { Balut: 0.07, Penoy: 0.14, Baog: 0.79, Unclassified: 0 },
     confidence: 0.79,
   };
 }

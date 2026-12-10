@@ -147,7 +147,26 @@ export async function classifyEggOffline(
 ): Promise<ClassificationResult> {
   const model = await getModel();
   const inputTensor = await imageUriToRgbTensor(imageUri);
-  validateCandlingTensor(inputTensor);
+
+  try {
+    validateCandlingTensor(inputTensor);
+  } catch (err) {
+    const reason =
+      err instanceof Error
+        ? err.message
+        : 'The photo provided is not a valid candled egg image.';
+    return {
+      id: `local-${Date.now()}`,
+      imageUri,
+      predictedClass: 'Unclassified',
+      probabilities: { Balut: 0, Penoy: 0, Baog: 0, Unclassified: 1 },
+      confidence: 1,
+      createdAt: new Date().toISOString(),
+      isMock: false,
+      notes: reason,
+    };
+  }
+
   const outputs = await model.run([inputTensor.buffer as ArrayBuffer]);
   const rawProbs = Array.from(new Float32Array(outputs[0]));
 
@@ -155,6 +174,7 @@ export async function classifyEggOffline(
     Balut: Number((rawProbs[0] ?? 0).toFixed(6)),
     Penoy: Number((rawProbs[1] ?? 0).toFixed(6)),
     Baog: Number((rawProbs[2] ?? 0).toFixed(6)),
+    Unclassified: 0,
   };
 
   let topClass: EggClass = CLASS_NAMES[0];
@@ -167,9 +187,22 @@ export async function classifyEggOffline(
   }
 
   if (topProb < 0.55) {
-    throw new Error(
-      'The photo provided is not a valid candled egg image. Please place the duck egg over a candling light in a dim environment and capture a centered photo.'
-    );
+    return {
+      id: `local-${Date.now()}`,
+      imageUri,
+      predictedClass: 'Unclassified',
+      probabilities: {
+        Balut: probabilities.Balut,
+        Penoy: probabilities.Penoy,
+        Baog: probabilities.Baog,
+        Unclassified: Number((1 - topProb).toFixed(6)),
+      },
+      confidence: Number((1 - topProb).toFixed(6)),
+      createdAt: new Date().toISOString(),
+      isMock: false,
+      notes:
+        'The photo provided is not a valid candled egg image. Please place the duck egg over a candling light in a dim environment and capture a centered photo.',
+    };
   }
 
   return {

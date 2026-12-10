@@ -13,16 +13,21 @@ interface ClassBadgeProps {
 export function ClassBadge({ eggClass, size = 'sm' }: ClassBadgeProps) {
   const { colors } = useAppTheme();
 
-  const isBalut = eggClass === 'Balut';
-  const isPenoy = eggClass === 'Penoy';
+  const paletteMap: Record<
+    EggClass,
+    { bg: string; fg: string; border: string }
+  > = {
+    Balut: { bg: colors.balutBg, fg: colors.balut, border: colors.balutBg },
+    Penoy: { bg: colors.penoyBg, fg: colors.penoy, border: colors.penoyBg },
+    Baog: { bg: colors.baogBg, fg: colors.baog, border: colors.baogBg },
+    Unclassified: {
+      bg: colors.unclassifiedBg,
+      fg: colors.unclassified,
+      border: colors.border,
+    },
+  };
 
-  const bg = isBalut
-    ? colors.primary
-    : isPenoy
-      ? colors.surfaceSecondary
-      : colors.surface;
-  const fg = isBalut ? colors.primaryText : colors.text;
-  const borderColor = isBalut ? colors.primary : colors.border;
+  const { bg, fg, border: borderColor } = paletteMap[eggClass];
 
   return (
     <View
