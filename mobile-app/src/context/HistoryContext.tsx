@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
   createContext,
   useCallback,
@@ -9,13 +8,17 @@ import React, {
 } from 'react';
 
 import {
+  clearAllRecordsFromDb,
+  deleteRecordFromDb,
+  fetchAllRecordsFromDb,
+  insertRecordIntoDb,
+} from '@/services/database';
+import {
   deleteAllSavedPhotos,
   deleteSavedPhoto,
   persistEggPhoto,
 } from '@/services/localPhotos';
 import { ClassificationResult, HistoryRecord } from '@/types/classification';
-
-const STORAGE_KEY = '@eggcandling_history_v1';
 
 interface HistoryContextValue {
   records: HistoryRecord[];
@@ -32,40 +35,33 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => {
-        if (raw && active) {
-          setRecords(JSON.parse(raw) as HistoryRecord[]);
-        }
+    fetchAllRecordsFromDb()
+      .then((rows) => {
+        if (active) setRecords(rows);
       })
       .catch(() => {
-        // Ignore local storage read errors
+        // Ignore initial load error
       });
     return () => {
       active = false;
     };
   }, []);
 
-  const refreshRecords = async () => {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
-    setRecords(raw ? (JSON.parse(raw) as HistoryRecord[]) : []);
-  };
+  const refreshRecords = useCallback(async () => {
+    const rows = await fetchAllRecordsFromDb();
+    setRecords(rows);
+  }, []);
 
-  const addRecord = async (result: ClassificationResult) => {
+  const addRecord = useCallback(async (result: ClassificationResult) => {
     const savedPhotoUri = await persistEggPhoto(result.imageUri, result.id);
-
     const localRecord: HistoryRecord = {
       ...result,
       imageUri: savedPhotoUri,
       savedToCloud: false,
     };
-
-    setRecords((prev) => {
-      const next = [localRecord, ...prev];
-      void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      return next;
-    });
-  };
+    await insertRecordIntoDb(localRecord);
+    setRecords((prev) => [localRecord, ...prev]);
+  }, []);
 
   const deleteRecord = useCallback(
     async (id: string) => {
@@ -73,25 +69,21 @@ export function HistoryProvider({ children }: { children: React.ReactNode }) {
       if (target?.imageUri) {
         await deleteSavedPhoto(target.imageUri);
       }
-
-      setRecords((prev) => {
-        const next = prev.filter((r) => r.id !== id);
-        void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        return next;
-      });
+      await deleteRecordFromDb(id);
+      setRecords((prev) => prev.filter((r) => r.id !== id));
     },
     [records]
   );
 
-  const clearRecords = async () => {
-    setRecords([]);
-    await AsyncStorage.removeItem(STORAGE_KEY);
+  const clearRecords = useCallback(async () => {
+    await clearAllRecordsFromDb();
     await deleteAllSavedPhotos();
-  };
+    setRecords([]);
+  }, []);
 
   const value = useMemo(
     () => ({ records, addRecord, deleteRecord, refreshRecords, clearRecords }),
-    [records, deleteRecord]
+    [records, addRecord, deleteRecord, refreshRecords, clearRecords]
   );
 
   return (

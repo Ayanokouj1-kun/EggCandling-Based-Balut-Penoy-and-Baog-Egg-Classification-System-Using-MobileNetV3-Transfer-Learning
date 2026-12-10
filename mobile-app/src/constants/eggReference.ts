@@ -10,7 +10,9 @@ export interface EggReferenceInfo {
   image: ImageSource;
 }
 
-export const EGG_REFERENCE: Record<EggClass, EggReferenceInfo> = {
+export type ReferenceEggClass = Exclude<EggClass, 'Unclassified'>;
+
+export const EGG_REFERENCE: Record<ReferenceEggClass, EggReferenceInfo> = {
   Balut: {
     title: 'Balut',
     subtitle: 'Fertilized Embryo',

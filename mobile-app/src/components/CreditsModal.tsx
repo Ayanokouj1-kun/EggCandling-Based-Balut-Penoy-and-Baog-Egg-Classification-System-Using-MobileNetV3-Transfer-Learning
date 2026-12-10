@@ -20,10 +20,10 @@ interface CreditsModalProps {
 }
 
 const RESEARCHERS = [
-  'JULMEER NAVARRA',
-  'CHARL C. ANDREW REBUTAR',
-  'ANGELOU JOHN MERANO',
-  'THAREN A. GRACE MALUNES',
+  'NAVARRA JULMEER',
+  'REBUTAR CHARL ANDREW C.',
+  'MERANO ANGELOU JOHN M.',
+  'MALUNES THAREN GRACE A.',
 ];
 
 export function CreditsModal({ visible, onClose }: CreditsModalProps) {
@@ -106,8 +106,9 @@ export function CreditsModal({ visible, onClose }: CreditsModalProps) {
               contentContainerStyle={styles.scrollBody}
             >
               <Text style={[styles.title, { color: colors.text }]}>
-                DEVELOPMENT OF A CANDLING-BASED BALUT AND PENOY EGG
-                CLASSIFICATION SYSTEM USING MOBILENETV3 TRANSFER LEARNING
+                DEVELOPMENT OF CANDLIX: A CANDLING-BASED
+                BALUT AND PENOY EGG CLASSIFICATION MOBILE APPLICATION
+                USING MOBILENETV3 TRANSFER LEARNING
               </Text>
 
               <View
@@ -146,7 +147,7 @@ export function CreditsModal({ visible, onClose }: CreditsModalProps) {
                 />
                 <View style={styles.programmerText}>
                   <Text style={styles.programmerLabel}>PROGRAMMER</Text>
-                  <Text style={styles.programmerName}>Ayanokouj1nx</Text>
+                  <Text style={styles.programmerName}>Ayanokouj1x</Text>
                 </View>
               </View>
             </ScrollView>
