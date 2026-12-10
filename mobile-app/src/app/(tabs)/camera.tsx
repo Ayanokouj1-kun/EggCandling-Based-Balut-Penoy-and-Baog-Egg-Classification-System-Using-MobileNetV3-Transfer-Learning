@@ -12,22 +12,27 @@ import { ErrorCallout } from '@/components/ErrorCallout';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { Radii, Spacing } from '@/constants/theme';
+import { useEasterEgg } from '@/context/EasterEggContext';
 import { useAppTheme } from '@/context/ThemeContext';
 
 export default function CameraScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
+  const { resetSequence } = useEasterEgg();
   const cameraRef = useRef<CameraView | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [torchEnabled, setTorchEnabled] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const navigateToPreview = (imageUri: string) => {
+  const navigateToPreview = (
+    imageUri: string,
+    source: 'camera' | 'gallery'
+  ) => {
     setErrorMessage(null);
     router.push({
       pathname: '/preview',
-      params: { imageUri },
+      params: { imageUri, source },
     });
   };
 
@@ -52,7 +57,7 @@ export default function CameraScreen() {
           );
           finalUri = cropped.uri;
         }
-        navigateToPreview(finalUri);
+        navigateToPreview(finalUri, 'camera');
       }
     } catch (error) {
       setErrorMessage(
@@ -73,7 +78,8 @@ export default function CameraScreen() {
         quality: 0.9,
       });
       if (!result.canceled && result.assets[0]?.uri) {
-        navigateToPreview(result.assets[0].uri);
+        resetSequence();
+        navigateToPreview(result.assets[0].uri, 'gallery');
       }
     } catch (error) {
       setErrorMessage(

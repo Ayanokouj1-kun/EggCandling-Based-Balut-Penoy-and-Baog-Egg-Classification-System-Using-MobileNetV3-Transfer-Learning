@@ -2,7 +2,7 @@
  * Domain types for Balut, Penoy, and Baog egg candling classification.
  */
 
-export type EggClass = 'Balut' | 'Penoy' | 'Baog';
+export type EggClass = 'Balut' | 'Penoy' | 'Baog' | 'Unclassified';
 
 export type ClassProbabilities = Record<EggClass, number>;
 

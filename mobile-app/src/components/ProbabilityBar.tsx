@@ -19,6 +19,15 @@ export function ProbabilityBar({
   const { colors } = useAppTheme();
   const percentage = Math.round(probability * 100);
 
+  const barColor =
+    label === 'Balut'
+      ? colors.balut
+      : label === 'Penoy'
+        ? colors.penoy
+        : label === 'Baog'
+          ? colors.baog
+          : colors.unclassified;
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -56,7 +65,7 @@ export function ProbabilityBar({
             styles.fill,
             {
               width: `${Math.max(2, Math.min(100, percentage))}%`,
-              backgroundColor: isTop ? colors.primary : colors.textMuted,
+              backgroundColor: isTop ? barColor : colors.textMuted,
             },
           ]}
         />

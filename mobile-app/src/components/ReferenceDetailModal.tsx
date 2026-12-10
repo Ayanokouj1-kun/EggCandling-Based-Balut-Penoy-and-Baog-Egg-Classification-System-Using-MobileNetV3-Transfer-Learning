@@ -11,13 +11,12 @@ import {
 } from 'react-native';
 
 import { ClassBadge } from '@/components/ClassBadge';
-import { EGG_REFERENCE } from '@/constants/eggReference';
+import { EGG_REFERENCE, ReferenceEggClass } from '@/constants/eggReference';
 import { FontFamily, Radii, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/context/ThemeContext';
-import { EggClass } from '@/types/classification';
 
 interface ReferenceDetailModalProps {
-  eggClass: EggClass | null;
+  eggClass: ReferenceEggClass | null;
   onClose: () => void;
 }
 

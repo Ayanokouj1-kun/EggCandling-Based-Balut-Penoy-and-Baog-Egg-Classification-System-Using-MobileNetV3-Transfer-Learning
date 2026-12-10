@@ -2,22 +2,65 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { BrandHeader } from '@/components/BrandHeader';
 import { Card } from '@/components/Card';
 import { ClassBadge } from '@/components/ClassBadge';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { ErrorCallout } from '@/components/ErrorCallout';
+import { ExportModal } from '@/components/ExportModal';
 import { ScreenContainer } from '@/components/ScreenContainer';
 import { FontFamily, Radii, Spacing } from '@/constants/theme';
 import { useHistory } from '@/context/HistoryContext';
 import { useAppTheme } from '@/context/ThemeContext';
 import { EGG_CLASS_DESCRIPTIONS } from '@/data/mockClassifications';
+import { ExportFormat, exportHistoryRecords } from '@/services/historyExport';
 import { EggClass, HistoryRecord } from '@/types/classification';
 
 type FilterOption = 'All' | EggClass;
-const FILTERS: FilterOption[] = ['All', 'Balut', 'Penoy', 'Baog'];
+type TimePeriod = 'All' | 'Daily' | 'Weekly' | 'Monthly';
+
+const FILTERS: FilterOption[] = [
+  'All',
+  'Balut',
+  'Penoy',
+  'Baog',
+  'Unclassified',
+];
+const TIME_PERIODS: TimePeriod[] = ['All', 'Daily', 'Weekly', 'Monthly'];
+
+function matchesPeriod(iso: string, period: TimePeriod): boolean {
+  if (period === 'All') return true;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return false;
+  const now = new Date();
+
+  if (period === 'Daily') {
+    return (
+      date.getFullYear() === now.getFullYear() &&
+      date.getMonth() === now.getMonth() &&
+      date.getDate() === now.getDate()
+    );
+  }
+
+  if (period === 'Weekly') {
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    return date >= sevenDaysAgo;
+  }
+
+  // Monthly: current calendar month
+  return (
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth()
+  );
+}
 
 function formatDate(iso: string): string {
   const date = new Date(iso);
@@ -31,42 +74,43 @@ function formatDate(iso: string): string {
   });
 }
 
-function buildCsv(records: HistoryRecord[]): string {
-  const header = 'ID,Timestamp,PredictedClass,Confidence,BalutProb,PenoyProb,BaogProb';
-  const rows = records.map((item) => {
-    const conf = (item.confidence * 100).toFixed(2);
-    const b = ((item.probabilities.Balut ?? 0) * 100).toFixed(2);
-    const p = ((item.probabilities.Penoy ?? 0) * 100).toFixed(2);
-    const g = ((item.probabilities.Baog ?? 0) * 100).toFixed(2);
-    return `"${item.id}","${item.createdAt}","${item.predictedClass}",${conf}%,${b}%,${p}%,${g}%`;
-  });
-  return [header, ...rows].join('\n');
-}
-
 export default function HistoryScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
   const { records, deleteRecord, clearRecords } = useHistory();
+  const [period, setPeriod] = useState<TimePeriod>('All');
   const [filter, setFilter] = useState<FilterOption>('All');
   const [confirmClearVisible, setConfirmClearVisible] = useState(false);
+  const [exportModalVisible, setExportModalVisible] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(
+    null
+  );
+  const [exportSuccess, setExportSuccess] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  const periodRecords = useMemo(
+    () => records.filter((item) => matchesPeriod(item.createdAt, period)),
+    [records, period]
+  );
 
   const tally = useMemo(() => {
     let balut = 0;
     let penoy = 0;
     let baog = 0;
-    for (const item of records) {
+    let unclassified = 0;
+    for (const item of periodRecords) {
       if (item.predictedClass === 'Balut') balut += 1;
       else if (item.predictedClass === 'Penoy') penoy += 1;
       else if (item.predictedClass === 'Baog') baog += 1;
+      else unclassified += 1;
     }
-    return { total: records.length, balut, penoy, baog };
-  }, [records]);
+    return { total: periodRecords.length, balut, penoy, baog, unclassified };
+  }, [periodRecords]);
 
   const filteredRecords = useMemo(() => {
-    if (filter === 'All') return records;
-    return records.filter((item) => item.predictedClass === filter);
-  }, [records, filter]);
+    if (filter === 'All') return periodRecords;
+    return periodRecords.filter((item) => item.predictedClass === filter);
+  }, [periodRecords, filter]);
 
   const openResult = (item: HistoryRecord) => {
     router.push({
@@ -78,37 +122,62 @@ export default function HistoryScreen() {
     });
   };
 
-  const handleExportCsv = async () => {
-    if (records.length === 0) return;
+  const handleExportFormat = async (format: ExportFormat) => {
+    if (filteredRecords.length === 0) return;
     try {
       setExportError(null);
-      const csv = buildCsv(records);
-
-      if (Platform.OS === 'web' && typeof document !== 'undefined') {
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `candlix-history-${new Date().toISOString().slice(0, 10)}.csv`;
-        link.click();
-        URL.revokeObjectURL(url);
-        return;
-      }
-
-      await Share.share({
-        title: 'Candlix Classification History (CSV)',
-        message: csv,
-      });
-    } catch (error) {
-      setExportError(
-        error instanceof Error ? error.message : 'Unable to export CSV.'
+      setExportSuccess(null);
+      setExportingFormat(format);
+      const message = await exportHistoryRecords(
+        filteredRecords,
+        format,
+        period
       );
+      setExportModalVisible(false);
+      setExportSuccess(message);
+    } catch (error) {
+      setExportModalVisible(false);
+      setExportError(
+        error instanceof Error ? error.message : 'Unable to export history.'
+      );
+    } finally {
+      setExportingFormat(null);
     }
   };
 
   return (
     <ScreenContainer>
-      <BrandHeader subtitle="Saved locally on your device" />
+      <BrandHeader subtitle="Saved locally on SQLite" />
+
+      {exportSuccess && (
+        <Card
+          style={[
+            styles.successBanner,
+            {
+              backgroundColor: colors.primarySoft,
+              borderColor: colors.border,
+            },
+          ]}
+        >
+          <View style={styles.successRow}>
+            <MaterialCommunityIcons
+              name="check-circle-outline"
+              size={18}
+              color={colors.primary}
+            />
+            <Text style={[styles.successText, { color: colors.text }]}>
+              {exportSuccess}
+            </Text>
+            <Pressable onPress={() => setExportSuccess(null)} hitSlop={8}>
+              <MaterialCommunityIcons
+                name="close"
+                size={16}
+                color={colors.textMuted}
+              />
+            </Pressable>
+          </View>
+        </Card>
+      )}
 
       {exportError && (
         <ErrorCallout
@@ -117,6 +186,40 @@ export default function HistoryScreen() {
           onDismiss={() => setExportError(null)}
         />
       )}
+
+      {/* Time Period Sorting (All / Daily / Weekly / Monthly) */}
+      <View
+        style={[
+          styles.segmentedTrack,
+          { backgroundColor: colors.surfaceSecondary },
+        ]}
+      >
+        {TIME_PERIODS.map((p) => {
+          const active = period === p;
+          return (
+            <Pressable
+              key={p}
+              onPress={() => setPeriod(p)}
+              style={[
+                styles.segmentItem,
+                active && { backgroundColor: colors.surface },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.segmentText,
+                  {
+                    color: active ? colors.text : colors.textSecondary,
+                    fontFamily: active ? FontFamily.bold : FontFamily.medium,
+                  },
+                ]}
+              >
+                {p}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
       {/* Batch Summary Tally */}
       <Card style={styles.tallyCard}>
@@ -129,7 +232,9 @@ export default function HistoryScreen() {
               TOTAL
             </Text>
           </View>
-          <View style={[styles.tallyDivider, { backgroundColor: colors.border }]} />
+          <View
+            style={[styles.tallyDivider, { backgroundColor: colors.border }]}
+          />
           <View style={styles.tallyItem}>
             <Text style={[styles.tallyNum, { color: colors.text }]}>
               {tally.balut}
@@ -138,7 +243,9 @@ export default function HistoryScreen() {
               BALUT
             </Text>
           </View>
-          <View style={[styles.tallyDivider, { backgroundColor: colors.border }]} />
+          <View
+            style={[styles.tallyDivider, { backgroundColor: colors.border }]}
+          />
           <View style={styles.tallyItem}>
             <Text style={[styles.tallyNum, { color: colors.text }]}>
               {tally.penoy}
@@ -147,7 +254,9 @@ export default function HistoryScreen() {
               PENOY
             </Text>
           </View>
-          <View style={[styles.tallyDivider, { backgroundColor: colors.border }]} />
+          <View
+            style={[styles.tallyDivider, { backgroundColor: colors.border }]}
+          />
           <View style={styles.tallyItem}>
             <Text style={[styles.tallyNum, { color: colors.text }]}>
               {tally.baog}
@@ -156,12 +265,25 @@ export default function HistoryScreen() {
               BAOG
             </Text>
           </View>
+          <View
+            style={[styles.tallyDivider, { backgroundColor: colors.border }]}
+          />
+          <View style={styles.tallyItem}>
+            <Text style={[styles.tallyNum, { color: colors.text }]}>
+              {tally.unclassified}
+            </Text>
+            <Text style={[styles.tallyLabel, { color: colors.textMuted }]}>
+              UNCL.
+            </Text>
+          </View>
         </View>
 
         {records.length > 0 && (
-          <View style={[styles.tallyActions, { borderTopColor: colors.border }]}>
+          <View
+            style={[styles.tallyActions, { borderTopColor: colors.border }]}
+          >
             <Pressable
-              onPress={() => void handleExportCsv()}
+              onPress={() => setExportModalVisible(true)}
               style={({ pressed }) => [
                 styles.actionPill,
                 {
@@ -176,7 +298,7 @@ export default function HistoryScreen() {
                 color={colors.text}
               />
               <Text style={[styles.actionPillText, { color: colors.text }]}>
-                Export CSV
+                Export
               </Text>
             </Pressable>
 
@@ -203,12 +325,11 @@ export default function HistoryScreen() {
         )}
       </Card>
 
-      {/* Monochrome Segmented Control */}
-      <View
-        style={[
-          styles.segmentedTrack,
-          { backgroundColor: colors.surfaceSecondary },
-        ]}
+      {/* Class Filter Chips */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipRow}
       >
         {FILTERS.map((option) => {
           const active = filter === option;
@@ -217,17 +338,18 @@ export default function HistoryScreen() {
               key={option}
               onPress={() => setFilter(option)}
               style={[
-                styles.segmentItem,
-                active && {
-                  backgroundColor: colors.surface,
+                styles.filterChip,
+                {
+                  backgroundColor: active ? colors.primary : colors.surface,
+                  borderColor: active ? colors.primary : colors.border,
                 },
               ]}
             >
               <Text
                 style={[
-                  styles.segmentText,
+                  styles.filterText,
                   {
-                    color: active ? colors.text : colors.textSecondary,
+                    color: active ? colors.primaryText : colors.textSecondary,
                     fontFamily: active ? FontFamily.bold : FontFamily.medium,
                   },
                 ]}
@@ -237,7 +359,7 @@ export default function HistoryScreen() {
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
 
       {filteredRecords.length === 0 ? (
         <Card style={styles.emptyCard}>
@@ -257,9 +379,9 @@ export default function HistoryScreen() {
             No Saved Scans
           </Text>
           <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
-            {filter === 'All'
+            {records.length === 0
               ? 'Classified egg photos you save will be stored here on your device.'
-              : `No ${filter} classifications saved yet.`}
+              : `No ${filter === 'All' ? '' : `${filter} `}scans found for ${period.toLowerCase()} view.`}
           </Text>
         </Card>
       ) : (
@@ -324,7 +446,9 @@ export default function HistoryScreen() {
                           { color: colors.textSecondary },
                         ]}
                       >
-                        Balut {pBalut}% · Penoy {pPenoy}% · Baog {pBaog}%
+                        {item.predictedClass === 'Unclassified'
+                          ? item.notes ?? 'Not a recognized candled egg'
+                          : `Balut ${pBalut}% · Penoy ${pPenoy}% · Baog ${pBaog}%`}
                       </Text>
 
                       <Text
@@ -374,11 +498,48 @@ export default function HistoryScreen() {
           void clearRecords();
         }}
       />
+
+      <ExportModal
+        visible={exportModalVisible}
+        exporting={exportingFormat}
+        onSelect={(format) => void handleExportFormat(format)}
+        onClose={() => {
+          if (!exportingFormat) setExportModalVisible(false);
+        }}
+      />
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
+  successBanner: {
+    padding: Spacing.sm + 4,
+  },
+  successRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  successText: {
+    flex: 1,
+    fontFamily: FontFamily.medium,
+    fontSize: 13,
+  },
+  segmentedTrack: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: Radii.md,
+    gap: 4,
+  },
+  segmentItem: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: Radii.sm,
+    alignItems: 'center',
+  },
+  segmentText: {
+    fontSize: 12.5,
+  },
   tallyCard: {
     padding: Spacing.md,
     gap: Spacing.md,
@@ -398,12 +559,12 @@ const styles = StyleSheet.create({
   },
   tallyNum: {
     fontFamily: FontFamily.bold,
-    fontSize: 20,
+    fontSize: 18,
   },
   tallyLabel: {
     fontFamily: FontFamily.bold,
-    fontSize: 10,
-    letterSpacing: 0.8,
+    fontSize: 9.5,
+    letterSpacing: 0.7,
   },
   tallyActions: {
     flexDirection: 'row',
@@ -424,20 +585,18 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.semiBold,
     fontSize: 13,
   },
-  segmentedTrack: {
-    flexDirection: 'row',
-    padding: 4,
-    borderRadius: Radii.md,
-    gap: 4,
+  chipRow: {
+    gap: Spacing.sm,
+    paddingVertical: 2,
   },
-  segmentItem: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: Radii.sm,
-    alignItems: 'center',
+  filterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: Radii.full,
+    borderWidth: 1,
   },
-  segmentText: {
-    fontSize: 13,
+  filterText: {
+    fontSize: 12.5,
   },
   list: {
     gap: Spacing.sm + 2,

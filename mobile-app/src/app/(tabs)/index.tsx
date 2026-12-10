@@ -9,20 +9,19 @@ import { Card } from '@/components/Card';
 import { MockBanner } from '@/components/MockBanner';
 import { ReferenceDetailModal } from '@/components/ReferenceDetailModal';
 import { ScreenContainer } from '@/components/ScreenContainer';
-import { EGG_REFERENCE } from '@/constants/eggReference';
+import { EGG_REFERENCE, ReferenceEggClass } from '@/constants/eggReference';
 import { FontFamily, Radii, Spacing } from '@/constants/theme';
 import { useHistory } from '@/context/HistoryContext';
 import { useAppTheme } from '@/context/ThemeContext';
 import { API_CONFIG } from '@/services/api';
-import { EggClass } from '@/types/classification';
 
-const EGG_CLASSES: EggClass[] = ['Balut', 'Penoy', 'Baog'];
+const EGG_CLASSES: ReferenceEggClass[] = ['Balut', 'Penoy', 'Baog'];
 
 export default function HomeScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
   const { records } = useHistory();
-  const [selectedClass, setSelectedClass] = useState<EggClass | null>(null);
+  const [selectedClass, setSelectedClass] = useState<ReferenceEggClass | null>(null);
 
   return (
     <ScreenContainer>

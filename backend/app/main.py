@@ -72,14 +72,46 @@ async def predict(
     try:
         tensor = preprocess_image_bytes(image_bytes)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        msg = str(exc)
+        if msg in ("Uploaded file is empty.", "Unsupported or corrupted image file."):
+            raise HTTPException(status_code=400, detail=msg) from exc
+        return {
+            "id": str(uuid.uuid4()),
+            "imageUri": "",
+            "predictedClass": "Unclassified",
+            "probabilities": {
+                "Balut": 0.0,
+                "Penoy": 0.0,
+                "Baog": 0.0,
+                "Unclassified": 1.0,
+            },
+            "confidence": 1.0,
+            "createdAt": datetime.now(timezone.utc).isoformat(),
+            "isMock": False,
+            "notes": msg,
+        }
 
     prediction = model_service.predict(tensor)
+    probs = {**prediction["probabilities"], "Unclassified": 0.0}
     if prediction["confidence"] < 0.55:
-        raise HTTPException(
-            status_code=422,
-            detail="The photo provided is not a valid candled egg image. Please place the duck egg over a candling light in a dim environment and capture a centered photo.",
-        )
+        uncl = round(1.0 - float(prediction["confidence"]), 6)
+        return {
+            "id": str(uuid.uuid4()),
+            "imageUri": "",
+            "predictedClass": "Unclassified",
+            "probabilities": {
+                "Balut": probs["Balut"],
+                "Penoy": probs["Penoy"],
+                "Baog": probs["Baog"],
+                "Unclassified": uncl,
+            },
+            "confidence": uncl,
+            "createdAt": datetime.now(timezone.utc).isoformat(),
+            "isMock": False,
+            "notes": "The photo provided is not a valid candled egg image. Please place the duck egg over a candling light in a dim environment and capture a centered photo.",
+        }
+
+    prediction["probabilities"] = probs
 
     image_url = ""
     record_id = str(uuid.uuid4())

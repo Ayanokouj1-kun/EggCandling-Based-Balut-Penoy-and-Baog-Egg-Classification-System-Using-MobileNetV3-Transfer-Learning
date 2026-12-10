@@ -18,7 +18,7 @@ import { EGG_CLASS_DESCRIPTIONS } from '@/data/mockClassifications';
 import { API_CONFIG } from '@/services/api';
 import { ClassificationResult, EggClass } from '@/types/classification';
 
-const CLASS_ORDER: EggClass[] = ['Balut', 'Penoy', 'Baog'];
+const CLASS_ORDER: EggClass[] = ['Balut', 'Penoy', 'Baog', 'Unclassified'];
 
 export default function ResultScreen() {
   const router = useRouter();
@@ -117,7 +117,7 @@ export default function ResultScreen() {
           {classInfo.title}
         </Text>
         <Text style={[styles.classSummary, { color: colors.textSecondary }]}>
-          {classInfo.summary}
+          {result.notes ?? classInfo.summary}
         </Text>
       </Card>
 
@@ -130,7 +130,7 @@ export default function ResultScreen() {
             <ProbabilityBar
               key={eggClass}
               label={eggClass}
-              probability={result.probabilities[eggClass]}
+              probability={result.probabilities[eggClass] ?? 0}
               isTop={eggClass === result.predictedClass}
             />
           ))}
