@@ -13,7 +13,7 @@ The classification model uses **MobileNetV3Small transfer learning**. Its classi
 | Platform | Build Type | Link | Notes |
 |---|---|---|---|
 | **Android** | Offline APK (EAS Build) | [Download Candlix APK](https://expo.dev/artifacts/eas/r1IBOPJvT-rANme4arPxHdQjDY-gL_NBpP4nMwwRpfE.apk) | Direct install on Android (`arm64-v8a`) |
-| **iOS** | Unsigned IPA (GitHub Actions) | [Download `Candlix-unsigned-ipa`](https://github.com/Ayanokouj1-kun/EggCandling-Based-Balut-Penoy-and-Baog-Egg-Classification-System-Using-MobileNetV3-Transfer-Learning/actions/runs/53090987351) | Sideload via Sideloadly / AltStore on iOS |
+| **iOS** | Unsigned IPA (GitHub Release) | [Download Candlix IPA](https://github.com/Ayanokouj1-kun/EggCandling-Based-Balut-Penoy-and-Baog-Egg-Classification-System-Using-MobileNetV3-Transfer-Learning/releases/download/v1.0.0-ios/Candlix-unsigned.ipa) | Sideload via Sideloadly / AltStore on iOS |
 
 ---
 
