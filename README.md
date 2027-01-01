@@ -1,126 +1,122 @@
 # Candlix: Egg Candling Classification System
 
-Candlix is a mobile egg-candling application developed to help classify duck eggs as **Balut**, **Penoy**, or **Baog** from an image. The project brings together a mobile interface, an image-classification model, and an optional API and cloud-storage service.
+**Development of a Candling-Based Balut and Penoy Egg Classification System Using MobileNetV3 Transfer Learning**
 
-The classification model uses **MobileNetV3Small transfer learning**. Its classification layers are trained for the project’s three egg classes, then selected layers of the pretrained ImageNet backbone are fine-tuned. This describes the model accurately: the application and workflow are developed for this project, while the neural-network backbone is pretrained rather than initialized and trained entirely from scratch.
+Candlix is an offline-first mobile egg-candling application developed to classify duck eggs into **Balut**, **Penoy**, or **Baog** from candling images, and flag invalid/non-candling images as **Unclassified**. All classification history and captured egg photos are stored locally on the device using **SQLite** and the device file system—no cloud database or internet connection is required.
+
+The classification model uses **MobileNetV3Small transfer learning**. Its classification head is trained for the three egg classes, followed by fine-tuning of the top layers of the pretrained ImageNet backbone.
+
+---
 
 ## Dataset
 
-The prepared training, validation, and test folders in `ai-model/data/splits/` contain **1,395 labeled egg images** in total. The class labels map to the source dataset categories as follows:
+The prepared training, validation, and test splits in `ai-model/data/splits/` contain **5,791 labeled egg images** (`4,298` train · `966` val · `527` test):
 
-| Classification | Source category | Images |
+| Classification | Source category | Total Images |
 |---|---|---:|
-| Balut | Fertile | 784 |
-| Penoy | Infertile | 488 |
+| Balut | Fertile | 3,009 |
+| Penoy | Infertile | 2,659 |
 | Baog | Abnormal | 123 |
-| **Total** |  | **1,395** |
+| **Total** | | **5,791** |
 
-The dataset is imbalanced, with fewer Baog examples than Balut or Penoy. Model performance can vary with image quality, candling conditions, and how closely new images match the training data.
+The dataset is imbalanced, with fewer `Baog` examples than `Balut` or `Penoy`. Training uses balanced class weights (`class_weight`) to help compensate for this imbalance.
 
 ### Held-out test results
 
-The current Keras model was evaluated on the checked-in test split (**87 images**). It classified **79 correctly**, for an accuracy of **90.80%**.
+Evaluated on the **527-image** held-out test split, the current model achieved **95.64% accuracy** (weighted F1: **95.61%**, macro F1: **93.21%**):
 
 | Class | Precision | Recall | F1 score | Test images |
 |---|---:|---:|---:|---:|
-| Balut | 97.44% | 88.37% | 92.68% | 43 |
-| Penoy | 85.71% | 100.00% | 92.31% | 30 |
-| Baog | 84.62% | 78.57% | 81.48% | 14 |
-| **Macro average** | **89.26%** | **88.98%** | **88.82%** | **87** |
-| **Weighted average** | **91.33%** | **90.80%** | **90.75%** | **87** |
-
-Accuracy is the share of test images classified correctly. Precision measures how often a predicted class was correct; recall measures how many examples of a class were found; and F1 is their harmonic mean. Because the test set is small and imbalanced, these results are a benchmark for this split, not a guarantee of field performance or an independent external validation. The app's per-image probability values are model outputs and should not be interpreted as calibrated certainty.
-
-The confusion matrix below shows actual labels by row and predicted labels by column:
+| Balut | 94.62% | 97.23% | 95.91% | 253 |
+| Penoy | 96.48% | 95.00% | 95.74% | 260 |
+| Baog | 100.00% | 78.57% | 88.00% | 14 |
+| **Macro average** | **97.03%** | **90.27%** | **93.21%** | **527** |
+| **Weighted average** | **95.68%** | **95.64%** | **95.61%** | **527** |
 
 ![Confusion matrix for the held-out test split](ai-model/artifacts/confusion_matrix.png)
 
-To regenerate the prepared splits, place the original images in `ai-model/data/raw/` under `Fertile/`, `Infertile/`, and `Abnormal/`, then run the preprocessing script. The script recreates `ai-model/data/splits/`.
+---
 
-## Model and system
+## Key Features
 
-- Images are converted to RGB and resized to **224 × 224** for model input.
-- Training uses image augmentation and a two-stage process: train the classification head, then fine-tune part of the MobileNetV3Small backbone.
-- The model predicts one of three classes and returns class probabilities and a confidence score.
-- The mobile app can run the bundled TensorFlow Lite model locally on supported native devices.
-- The FastAPI backend provides image inference and can use Supabase for cloud history and image storage.
-- The app also supports local scan history, result details, class filtering, and CSV export.
+- **Offline On-Device AI (`mobile-app/`):** Bundles the quantized `MobileNetV3Small` TensorFlow Lite model (`mobilenetv3_egg_classifier.tflite`) via `react-native-fast-tflite` for offline inference on Android/iOS.
+- **4 Result Categories:** Classifies valid candled eggs into **Balut**, **Penoy**, or **Baog**, and automatically flags non-candling or low-confidence (`< 55%`) images as **Unclassified**.
+- **Local SQLite Database:** Persists classification records in a local **SQLite** database (`candlix.db` via `expo-sqlite`) alongside saved egg photos in device storage (`expo-file-system`), with live database connection status displayed in Settings.
+- **History Analytics & Multi-Format Export:** Supports **All / Daily / Weekly / Monthly** filtering, class filtering, batch tally counts, single/bulk record deletion, and export to **CSV**, **Excel (XLSX)**, **PDF**, and **JSON**.
+- **Theme Management:** Includes 4 selectable themes in a 2×2 grid (**B&W** default, **Matcha**, **Arctic**, **Golden**).
+- **Candling Guide & Credits:** Interactive reference cards with real candling sample photos, etymology, and an animated project credits modal.
 
-## Repository layout
+---
+
+## Repository Layout
 
 ```text
-ai-model/     Dataset preparation, training, evaluation, and model artifacts
-backend/      FastAPI inference service and optional Supabase integration
-mobile-app/   Expo / React Native application
+ai-model/     Dataset extraction/preprocessing, training, evaluation, and TFLite export
+backend/      Optional local FastAPI inference server for laptop/web testing
+mobile-app/   Expo / React Native offline mobile application (SQLite + TFLite)
+.github/      GitHub Actions workflow for building an unsigned iOS .ipa
 ```
 
-## Run the mobile application
+---
+
+## Run the Mobile Application
 
 Requirements: Node.js and npm.
 
 ```powershell
 cd mobile-app
 npm install
-Copy-Item .env.example .env
-npx expo start
+npx expo start --web -c
 ```
 
-The app supports Android, iOS, and web. On-device TensorFlow Lite inference uses a native module and requires an Expo development build; it is not available in Expo Go. Web inference uses the FastAPI backend.
+Set `EXPO_PUBLIC_INFERENCE_MODE` in `mobile-app/.env`:
 
-Set `EXPO_PUBLIC_INFERENCE_MODE` in `mobile-app/.env` to choose a mode:
+- `offline` *(default)* — runs the bundled TensorFlow Lite model directly on Android/iOS devices.
+- `api` — sends images to the local FastAPI server (automatically used on Web).
+- `mock` — uses static demonstration predictions.
 
-- `offline` — use the bundled TensorFlow Lite model on supported native devices. This is the application code’s default when the setting is omitted.
-- `api` — send images to the FastAPI service. The provided `.env.example` selects this mode.
-- `mock` — use demonstration predictions.
+### Build Android APK (EAS)
 
-For `api` mode, set `EXPO_PUBLIC_API_BASE_URL` to the backend address. When connecting from a physical phone, use the computer’s local network IP address instead of `localhost`.
+```powershell
+cd mobile-app
+npx --yes eas-cli@latest build -p android --profile preview
+```
 
-## Run the backend
+### Build Unsigned iOS IPA (GitHub Actions)
 
-Requirements: Python 3.10–3.12 and the Keras model under `ai-model/artifacts/`.
+Run the **Build Unsigned iOS IPA (Sideload)** workflow from the GitHub **Actions** tab to generate `Candlix-unsigned.ipa` for sideloading.
+
+---
+
+## Run the Optional Local Backend (For Web Testing)
+
+Requirements: Python 3.10+ and the trained Keras model in `ai-model/artifacts/`.
 
 ```powershell
 cd backend
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-Copy-Item .env.example .env
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
-
-The backend reads configuration from `backend/.env`. Check that the model and class-index paths point to the artifacts in `ai-model/artifacts/`. Once running, the service provides:
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /health` | Check API, model, and Supabase status |
-| `POST /predict` | Classify an uploaded image |
-| `GET /history` | Retrieve cloud history when Supabase is configured |
-| `POST /history` | Save a classification to cloud history |
+| `GET /health` | Check API and MobileNetV3Small model status |
+| `POST /predict` | Center-crop, validate, and classify an uploaded egg image |
 
-FastAPI's interactive API documentation is available at `http://localhost:8000/docs`.
+---
 
-### Optional Supabase configuration
-
-1. Create a Supabase project.
-2. Run [`backend/supabase/schema.sql`](backend/supabase/schema.sql) in the Supabase SQL Editor.
-3. Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_BUCKET` in `backend/.env`.
-
-Keep the service-role key private in the backend environment file. Do not put it in the mobile app or commit it to Git.
-
-## Train, evaluate, and export the model
-
-The included prepared split directories can be used to train and evaluate the model. TensorFlow 2.16–2.18 supports Python 3.10–3.12.
+## Train, Evaluate, and Export the Model
 
 ```powershell
 cd ai-model
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python src/train.py
 python src/evaluate.py
 python src/export_tflite.py
 ```
 
-Training saves the Keras model and class indices in `ai-model/artifacts/`. Evaluation prints the test-set classification report and writes `confusion_matrix.png`. Exporting the model creates a TensorFlow Lite artifact and copies it, with the class indices, into `mobile-app/assets/models/`.
-
-For more detail about the model data pipeline, see [`ai-model/README.md`](ai-model/README.md). For backend-specific instructions, see [`backend/README.md`](backend/README.md).
+`export_tflite.py` exports `mobilenetv3_egg_classifier.tflite` and copies it into `mobile-app/assets/models/`.
