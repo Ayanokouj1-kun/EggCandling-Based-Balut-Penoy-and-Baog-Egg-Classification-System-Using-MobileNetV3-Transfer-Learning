@@ -9,7 +9,14 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
-      "icon": "./assets/expo.icon"
+      "bundleIdentifier": "com.eggcandling.classifier",
+      "supportsTablet": false,
+      "icon": "./assets/images/EggCandlingAdaptiveIcon.png",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Allow Candlix to access the camera for egg candling capture.",
+        "NSPhotoLibraryUsageDescription": "Allow Candlix to select candled egg images from your photo library.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.eggcandling.classifier",
@@ -65,7 +72,7 @@
       ],
       "expo-sqlite",
       "expo-sharing",
-      "./plugins/withVolumeControl"
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,

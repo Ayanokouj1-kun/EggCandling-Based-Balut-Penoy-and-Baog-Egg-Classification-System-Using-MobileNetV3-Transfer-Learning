@@ -89,7 +89,7 @@ export default function HomeScreen() {
             MobileNetV3
           </Text>
           <Text style={[styles.statHint, { color: colors.textSecondary }]}>
-            94.25% Test Accuracy
+            95.64% Test Accuracy
           </Text>
         </Card>
 

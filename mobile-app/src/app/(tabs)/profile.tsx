@@ -182,7 +182,7 @@ export default function ProfileScreen() {
           label="AI Model"
           value={health?.modelName ?? 'MobileNetV3Small'}
         />
-        <InfoRow label="Test Accuracy" value="94.25% (87 test images)" />
+        <InfoRow label="Test Accuracy" value="95.64% (527 test images)" />
         <InfoRow label="Database" value="SQLite" />
         <InfoRow
           label="Database Status"
@@ -199,10 +199,10 @@ export default function ProfileScreen() {
         <Text style={[styles.sectionTitle, { color: colors.text }]}>
           Dataset Summary
         </Text>
-        <InfoRow label="Total Images Used" value="1,395 candled egg images" />
-        <InfoRow label="Data Splits" value="1,221 Train · 87 Val · 87 Test" />
-        <InfoRow label="Balut Samples" value="784 images" />
-        <InfoRow label="Penoy Samples" value="488 images" />
+        <InfoRow label="Total Images Used" value="5,791 candled egg images" />
+        <InfoRow label="Data Splits" value="4,298 Train · 966 Val · 527 Test" />
+        <InfoRow label="Balut Samples" value="3,009 images" />
+        <InfoRow label="Penoy Samples" value="2,659 images" />
         <InfoRow label="Baog Samples" value="123 images" isLast />
       </Card>
     </ScreenContainer>

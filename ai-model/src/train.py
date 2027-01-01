@@ -45,6 +45,18 @@ def load_dataset(split: str, shuffle: bool) -> tf.data.Dataset:
     return ds.prefetch(buffer_size=tf.data.AUTOTUNE)
 
 
+def compute_class_weights() -> dict[int, float]:
+    counts = []
+    for cls_name in CLASS_NAMES:
+        cls_dir = SPLIT_DATA_DIR / "train" / cls_name
+        counts.append(max(1, len(list(cls_dir.glob("*")))))
+    total = sum(counts)
+    return {
+        idx: min(6.0, total / (NUM_CLASSES * count))
+        for idx, count in enumerate(counts)
+    }
+
+
 def build_model() -> tuple[keras.Model, keras.Model]:
     augmentation = keras.Sequential(
         [
@@ -79,6 +91,8 @@ def train() -> None:
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
     train_ds = load_dataset("train", shuffle=True)
     val_ds = load_dataset("val", shuffle=False)
+    class_weights = compute_class_weights()
+    print(f"Using class weights: {class_weights}")
 
     model, base_model = build_model()
     model_path = ARTIFACTS_DIR / MODEL_FILENAME
@@ -108,6 +122,7 @@ def train() -> None:
         validation_data=val_ds,
         epochs=INITIAL_EPOCHS,
         callbacks=callbacks,
+        class_weight=class_weights,
     )
 
     # Stage 2: Fine-tune top MobileNetV3Small layers
@@ -126,6 +141,7 @@ def train() -> None:
         validation_data=val_ds,
         epochs=FINE_TUNE_EPOCHS,
         callbacks=callbacks,
+        class_weight=class_weights,
     )
 
     class_map = {str(idx): name for idx, name in enumerate(CLASS_NAMES)}

@@ -1,0 +1,66 @@
+name: Build Unsigned iOS IPA (Sideload)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-unsigned-ipa:
+    name: Build Unsigned IPA
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install mobile-app dependencies
+        working-directory: mobile-app
+        run: npm install --legacy-peer-deps
+
+      - name: Prebuild iOS native project
+        working-directory: mobile-app
+        env:
+          EXPO_PUBLIC_INFERENCE_MODE: offline
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install CocoaPods
+        working-directory: mobile-app/ios
+        run: pod install
+
+      - name: Build unsigned Release .app
+        working-directory: mobile-app/ios
+        env:
+          EXPO_PUBLIC_INFERENCE_MODE: offline
+        run: |
+          WORKSPACE=$(ls -d *.xcworkspace | head -n 1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          xcodebuild \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            ONLY_ACTIVE_ARCH=YES \
+            build
+
+      - name: Package Payload into Candlix-unsigned.ipa
+        working-directory: mobile-app/ios
+        run: |
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r Candlix-unsigned.ipa Payload
+
+      - name: Upload Candlix-unsigned.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Candlix-unsigned-ipa
+          path: mobile-app/ios/Candlix-unsigned.ipa
+          retention-days: 14
